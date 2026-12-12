@@ -9,8 +9,12 @@ FetchContent_Declare(
     dobby
     GIT_REPOSITORY https://github.com/jmpews/Dobby.git
     GIT_TAG        master
+    PATCH_COMMAND  git apply --whitespace=nowarn ${CMAKE_CURRENT_SOURCE_DIR}/dobby-android-fix.patch
 )
-set(DOBBY_GENERATE_SHARED OFF CACHE BOOL "" FORCE)
+
+# This project uses DobbyHook directly; the optional ELF symbol resolver is not needed.
+set(Plugin.SymbolResolver OFF CACHE BOOL "" FORCE)
+set(DOBBY_DEBUG OFF CACHE BOOL "" FORCE)
 set(DOBBY_BUILD_EXAMPLE OFF CACHE BOOL "" FORCE)
 set(DOBBY_BUILD_TEST OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(dobby)
@@ -24,8 +28,8 @@ target_include_directories(GooseModMenu PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 
-target_link_libraries(GooseModMenu
-    dobby
+target_link_libraries(GooseModMenu PRIVATE
+    dobby_static
     log
     android
 )
