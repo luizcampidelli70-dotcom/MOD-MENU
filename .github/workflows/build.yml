@@ -1,0 +1,61 @@
+name: Build Goose Mod Menu
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Locate Android SDK & NDK
+        id: android
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          NDK_DIR=$(ls -d "$SDK_ROOT/ndk/"* | sort -V | tail -n 1)
+          BUILD_TOOLS=$(ls -d "$SDK_ROOT/build-tools/"* | sort -V | tail -n 1)
+          PLATFORM=$(ls -d "$SDK_ROOT/platforms/android-"* | sort -V | tail -n 1)
+          echo "SDK_ROOT=$SDK_ROOT" >> $GITHUB_ENV
+          echo "NDK_DIR=$NDK_DIR" >> $GITHUB_ENV
+          echo "BUILD_TOOLS=$BUILD_TOOLS" >> $GITHUB_ENV
+          echo "ANDROID_JAR=$PLATFORM/android.jar" >> $GITHUB_ENV
+
+      - name: Build Native Libraries (arm64-v8a & armeabi-v7a)
+        run: |
+          mkdir -p out/lib/arm64-v8a out/lib/armeabi-v7a
+          for ABI in arm64-v8a armeabi-v7a; do
+            cmake -B "build_$ABI" -S native \
+              -DCMAKE_TOOLCHAIN_FILE="$NDK_DIR/build/cmake/android.toolchain.cmake" \
+              -DANDROID_ABI="$ABI" \
+              -DANDROID_PLATFORM=android-24 \
+              -DCMAKE_BUILD_TYPE=Release
+            cmake --build "build_$ABI" --parallel
+            cp "build_$ABI/libGooseModMenu.so" "out/lib/$ABI/libGooseModMenu.so"
+          done
+
+      - name: Compile Java UI to classes2.dex
+        run: |
+          mkdir -p build_java/classes
+          javac -source 1.8 -target 1.8 -cp "$ANDROID_JAR" -d build_java/classes java/com/goosemod/MenuService.java
+          "$BUILD_TOOLS/d8" --lib "$ANDROID_JAR" --output out $(find build_java/classes -name "*.class")
+          mv out/classes.dex out/classes2.dex
+
+      - name: Copy Guide
+        run: cp README.md out/README.md
+
+      - name: Upload Mod Menu Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GooseModMenu-Android
+          path: out/
+          
