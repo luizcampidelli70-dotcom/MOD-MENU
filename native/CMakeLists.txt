@@ -8,8 +8,7 @@ include(FetchContent)
 FetchContent_Declare(
     dobby
     GIT_REPOSITORY https://github.com/jmpews/Dobby.git
-    GIT_TAG        master
-    PATCH_COMMAND  git apply --whitespace=nowarn ${CMAKE_CURRENT_SOURCE_DIR}/dobby-android-fix.patch
+    GIT_TAG        0932d69c320e786672361ab53825ba8f4245e9d3
 )
 
 # This project uses DobbyHook directly; the optional ELF symbol resolver is not needed.
