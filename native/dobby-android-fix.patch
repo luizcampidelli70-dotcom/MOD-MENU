@@ -10,7 +10,7 @@ diff --git a/source/Backend/UserMode/PlatformUtil/Linux/ProcessRuntime.cc b/sour
 +  return (a.start() < b.start());
  }
  
-@@ -164,3 +164,3 @@
+@@ -164,4 +164,4 @@
      }
      strncpy(module.path, path_buffer, sizeof(module.path) - 1);
 -    module.load_address = (void *)region_start;
