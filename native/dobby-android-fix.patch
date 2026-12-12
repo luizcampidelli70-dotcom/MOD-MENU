@@ -16,7 +16,7 @@ diff --git a/source/Backend/UserMode/PlatformUtil/Linux/ProcessRuntime.cc b/sour
 -    module.load_address = (void *)region_start;
 +    module.base = (void *)region_start;
      modules->push_back(module);
-@@ -192,8 +192,8 @@
+@@ -192,11 +192,11 @@
          if (info->dlpi_name && info->dlpi_name[0] == '/')
            strcpy(module.path, info->dlpi_name);
  
