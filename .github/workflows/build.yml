@@ -1,13 +1,26 @@
-name: Build Goose Mod Menu
+name: Build & Patch Goose Mod Menu APK
 
 on:
-  push:
-    branches: [ main, master ]
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Tag da Release com o APK original (ex: base-apk)'
+        required: true
+        default: 'base-apk'
+      new_package:
+        description: 'Novo Package Name para manter os dois jogos juntos'
+        required: true
+        default: 'com.dalmac.untitledgoosemod'
+      app_name:
+        description: 'Nome do app modificado'
+        required: true
+        default: 'Goose Mod Menu'
 
 jobs:
-  build:
+  build_and_patch:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -19,7 +32,6 @@ jobs:
           java-version: '17'
 
       - name: Locate Android SDK & NDK
-        id: android
         run: |
           SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           NDK_DIR=$(ls -d "$SDK_ROOT/ndk/"* | sort -V | tail -n 1)
@@ -32,7 +44,7 @@ jobs:
 
       - name: Build Native Libraries (arm64-v8a & armeabi-v7a)
         run: |
-          mkdir -p out/lib/arm64-v8a out/lib/armeabi-v7a
+          mkdir -p mod_out/lib/arm64-v8a mod_out/lib/armeabi-v7a
           for ABI in arm64-v8a armeabi-v7a; do
             cmake -B "build_$ABI" -S native \
               -DCMAKE_TOOLCHAIN_FILE="$NDK_DIR/build/cmake/android.toolchain.cmake" \
@@ -40,22 +52,46 @@ jobs:
               -DANDROID_PLATFORM=android-24 \
               -DCMAKE_BUILD_TYPE=Release
             cmake --build "build_$ABI" --target GooseModMenu --parallel
-            cp "build_$ABI/libGooseModMenu.so" "out/lib/$ABI/libGooseModMenu.so"
+            cp "build_$ABI/libGooseModMenu.so" "mod_out/lib/$ABI/libGooseModMenu.so"
           done
 
-      - name: Compile Java UI to classes2.dex
+      - name: Compile Java UI to dex
         run: |
           mkdir -p build_java/classes
           javac -source 1.8 -target 1.8 -cp "$ANDROID_JAR" -d build_java/classes java/com/goosemod/MenuService.java
-          "$BUILD_TOOLS/d8" --lib "$ANDROID_JAR" --output out $(find build_java/classes -name "*.class")
-          mv out/classes.dex out/classes2.dex
+          "$BUILD_TOOLS/d8" --lib "$ANDROID_JAR" --output mod_out $(find build_java/classes -name "*.class")
 
-      - name: Copy Guide
-        run: cp README.md out/README.md
+      - name: Download Apktool & Base APK from Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          curl -L -o apktool.jar https://bitbucket.org/iBotPeaches/apktool/downloads/apktool_2.9.3.jar
+          mkdir -p base_apk
+          gh release download "${{ inputs.release_tag }}" --pattern "*.apk" --dir base_apk
+          APK_FILE=$(ls base_apk/*.apk | head -n 1)
+          echo "BASE_APK=$APK_FILE" >> $GITHUB_ENV
 
-      - name: Upload Mod Menu Artifact
+      - name: Decompile, Patch & Rebuild APK
+        run: |
+          java -Xmx4g -jar apktool.jar d -f "$BASE_APK" -o apk_decoded
+          python3 scripts/patch_apk.py \
+            --decoded apk_decoded \
+            --mod-dir mod_out \
+            --icon icon/goose_mod_icon.png \
+            --package "${{ inputs.new_package }}" \
+            --label "${{ inputs.app_name }}"
+          java -Xmx4g -jar apktool.jar b apk_decoded -o unsigned.apk
+
+          # Add compiled MenuService dex as the next classesN.dex
+          python3 scripts/add_dex.py unsigned.apk mod_out/classes.dex unsigned_with_dex.apk
+
+          "$BUILD_TOOLS/zipalign" -f -p 4 unsigned_with_dex.apk aligned.apk
+          keytool -genkey -v -keystore debug.keystore -storepass android -alias goosemod -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=GooseMod,O=Mod,C=BR"
+          mkdir -p final_release
+          "$BUILD_TOOLS/apksigner" sign --ks debug.keystore --ks-pass pass:android --key-pass pass:android --out final_release/GooseModMenu-Patched.apk aligned.apk
+
+      - name: Upload Final Signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: GooseModMenu-Android
-          path: out/
-          
+          name: GooseModMenu-Patched-APK
+          path: final_release/GooseModMenu-Patched.apk
