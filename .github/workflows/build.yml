@@ -51,7 +51,7 @@ jobs:
               -DANDROID_ABI="$ABI" \
               -DANDROID_PLATFORM=android-24 \
               -DCMAKE_BUILD_TYPE=Release
-            cmake --build "build_$ABI" --target GooseModMenu --parallel
+            cmake --build "build_$ABI" --parallel
             cp "build_$ABI/libGooseModMenu.so" "mod_out/lib/$ABI/libGooseModMenu.so"
           done
 
