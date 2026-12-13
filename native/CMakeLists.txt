@@ -8,12 +8,9 @@ include(FetchContent)
 FetchContent_Declare(
     dobby
     GIT_REPOSITORY https://github.com/jmpews/Dobby.git
-    GIT_TAG        0932d69c320e786672361ab53825ba8f4245e9d3
+    GIT_TAG        master
 )
-
-# Use the compatible static Dobby target and skip unused optional components.
-set(Plugin.SymbolResolver OFF CACHE BOOL "" FORCE)
-set(DOBBY_DEBUG OFF CACHE BOOL "" FORCE)
+set(DOBBY_GENERATE_SHARED OFF CACHE BOOL "" FORCE)
 set(DOBBY_BUILD_EXAMPLE OFF CACHE BOOL "" FORCE)
 set(DOBBY_BUILD_TEST OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(dobby)
@@ -27,8 +24,8 @@ target_include_directories(GooseModMenu PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 
-target_link_libraries(GooseModMenu PRIVATE
-    dobby_static
+target_link_libraries(GooseModMenu
+    dobby
     log
     android
 )
