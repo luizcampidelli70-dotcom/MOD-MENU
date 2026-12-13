@@ -11,7 +11,7 @@ FetchContent_Declare(
     GIT_TAG        0932d69c320e786672361ab53825ba8f4245e9d3
 )
 
-# This project uses DobbyHook directly; the optional ELF symbol resolver is not needed.
+# Use the compatible static Dobby target and skip unused optional components.
 set(Plugin.SymbolResolver OFF CACHE BOOL "" FORCE)
 set(DOBBY_DEBUG OFF CACHE BOOL "" FORCE)
 set(DOBBY_BUILD_EXAMPLE OFF CACHE BOOL "" FORCE)
